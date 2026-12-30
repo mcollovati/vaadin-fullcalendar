@@ -19,7 +19,7 @@ public class HeightSyncTest extends BrowserlessTest {
     private FullCalendar calendar = new FullCalendar();
 
     private ObjectNode initialOptions() {
-        return (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return calendar.initialOptions();
     }
 
     private void attach() {

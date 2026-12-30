@@ -156,14 +156,32 @@ public final class JsCallback implements ClassNameValue, ContentValue, CssSelect
      * returned. See the class documentation for how it is declared. The values the method was called with can be of
      * any type Vaadin can send to the browser.
      * <p>
-     * A function of {@link JsFunction#of(String)} works too. The browser compiles it from its string, as it does for
-     * {@link #of(String)}, so a strict Content Security Policy refuses it.
+     * A function of {@link JsFunction#of(String, Object...)} without captured values works too. It becomes a string
+     * callback as {@link #of(String)} creates it, so a strict Content Security Policy refuses it.
      *
      * @param snippet the snippet
      * @return a new JsCallback, or {@code null} if the input is {@code null}
+     * @throws IllegalArgumentException for a function of {@link JsFunction#of(String, Object...)} with captured values
      */
     public static JsCallback of(JsFunction snippet) {
-        return snippet == null ? null : new JsCallback(null, snippet, null);
+        if (snippet == null) {
+            return null;
+        }
+        String body;
+        try {
+            body = snippet.getBody();
+        } catch (IllegalStateException e) {
+            // a declared snippet has no body, its JavaScript is in the bundle
+            return new JsCallback(null, snippet, null);
+        }
+
+        // Vaadin sends only declared snippets inside JSON
+        if (!snippet.getCaptures().isEmpty()) {
+            throw new IllegalArgumentException("A JsFunction of a string cannot have captured values here. Declare the "
+                    + "function as a method of a JsSnippets interface, whose parameters take the values.");
+        }
+        return of("(function(" + String.join(", ", snippet.getArgumentNames()) + ") {\n" + body
+                + "\n}).apply(this, arguments)");
     }
 
     /**
@@ -273,9 +291,9 @@ public final class JsCallback implements ClassNameValue, ContentValue, CssSelect
     /**
      * Produces the JSON marker object that the client recognises as a JsCallback.
      * The marker has the form {@code {"__jsCallback": "function..."}} for a string. For a snippet it is
-     * {@code {"__jsSnippet": <the JsFunction>}}, where the JsFunction is a {@link POJONode}. That marker cannot be
-     * sent to the client as it is: the add-on takes the function out before sending and sends it as a parameter of
-     * the call, so Vaadin resolves it.
+     * {@code {"__jsSnippet": <the JsFunction>}}, where the JsFunction is a {@link POJONode}. Vaadin turns it
+     * into a function when the marker is part of an argument of a client call. In an element property it would stay
+     * data.
      *
      * @return ObjectNode marker
      * @throws IllegalStateException for a callback of {@link #of(Class)} that was not set for a property

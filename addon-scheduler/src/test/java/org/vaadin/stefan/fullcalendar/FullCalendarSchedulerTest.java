@@ -25,7 +25,7 @@ public class FullCalendarSchedulerTest {
     }
 
     private ObjectNode initialOptions() {
-        return (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return calendar.initialOptions();
     }
 
     @Test

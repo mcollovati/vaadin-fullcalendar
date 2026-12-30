@@ -2,9 +2,9 @@ package org.vaadin.stefan.fullcalendar;
 
 import com.vaadin.flow.component.internal.PendingJavaScriptInvocation;
 import com.vaadin.flow.dom.Element;
-import tools.jackson.databind.node.ArrayNode;
+import com.vaadin.flow.dom.JsFunction;
+import tools.jackson.databind.node.ObjectNode;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,9 +16,6 @@ import java.util.regex.Pattern;
  * Up to Vaadin 25.3, a call is sent as an expression that names the function, {@code return $0.name($1,$2)}, and its
  * parameters are the element followed by the arguments. Since Vaadin 25.4 (vaadin/flow#25852) every call shares one
  * expression, and its parameters are the function name, the arguments and the element.
- * <p>
- * A call with snippet callbacks goes through {@code FullCalendarJs.call}. Its parameters are the function name, the
- * arguments as one array with null in place of each snippet, the paths, the snippets and the element.
  */
 final class ClientCalls {
 
@@ -38,9 +35,6 @@ final class ClientCalls {
             return named.group(1);
         }
         List<Object> parameters = invocation.getInvocation().getParameters();
-        if (isCallWithSnippets(invocation)) {
-            return (String) parameters.getFirst();
-        }
         if (expression.contains("$0.split('.')") && parameters.size() >= 2
                 && parameters.getFirst() instanceof String name && parameters.getLast() instanceof Element) {
             return name;
@@ -53,23 +47,23 @@ final class ClientCalls {
         return function.equals(functionName(invocation));
     }
 
-    private static boolean isCallWithSnippets(PendingJavaScriptInvocation invocation) {
-        return invocation.getInvocation().getExpression().contains("this[$0](...$1)");
-    }
-
     /**
-     * Returns the arguments passed to the client function, without the element and the function name. Snippets in
-     * a call with snippets are null.
+     * Returns the arguments passed to the client function, without the element and the function name.
      */
     static List<Object> arguments(PendingJavaScriptInvocation invocation) {
         List<Object> parameters = invocation.getInvocation().getParameters();
-        if (isCallWithSnippets(invocation)) {
-            List<Object> arguments = new ArrayList<>();
-            ((ArrayNode) parameters.get(1)).forEach(arguments::add);
-            return arguments;
-        }
         boolean nameFirst = parameters.getFirst() instanceof String;
         return parameters.subList(1, nameFirst ? parameters.size() - 1 : parameters.size());
+    }
+
+    /**
+     * Returns the options with which the invocation creates the calendar on the client, or {@code null} for any other
+     * invocation. The initializer is the second parameter of its call, the options are its only captured value.
+     */
+    static ObjectNode createCalendarOptions(PendingJavaScriptInvocation invocation) {
+        return invocation.getInvocation().getExpression().contains("registerInitializer")
+                && invocation.getInvocation().getParameters().get(1) instanceof JsFunction initializer
+                ? (ObjectNode) initializer.getCaptures().getFirst() : null;
     }
 
     /** Returns the last argument passed to the client function. */

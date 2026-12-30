@@ -119,10 +119,10 @@ function assignEntryId(info: any) {
  * <p>
  * A string marker ({@code __jsCallback}) is compiled with new Function, which a Content Security Policy without
  * unsafe-eval refuses. Only that callback is missing then, and the calendar still renders. A snippet marker
- * ({@code __jsSnippet}) holds the producer itself: Flow resolved the snippet as a parameter of a declared call, which
- * put it into the marker (FullCalendarJs on the server). Its body is the expression of the snippet method,
+ * ({@code __jsSnippet}) holds the producer itself: Flow turns a snippet inside the JSON argument of a call into a
+ * function. Its body is the expression of the snippet method,
  * "return function(...) {...}", with the parameters of the method bound. Nothing is compiled from a string.
- * See ADR 0006.
+ * See ADR 0007.
  */
 function resolveProducer(value: any, parameterNames: string[] = []): ((...args: any[]) => any) | undefined {
     if (typeof value.__jsCallback === 'string') {
@@ -287,8 +287,11 @@ export class FullCalendar extends HTMLElement {
     protected eventDropRevertsOnClient = false;
     protected eventResizeRevertsOnClient = false;
 
-    /** The options the server set, from which the calendar is created. Later changes come with setOptions. */
-    protected initialOptions = {};
+    /**
+     * The options the server set, from which the calendar is created, undefined until {@link createCalendar} brings
+     * them. Later changes come with setOptions.
+     */
+    protected initialOptions: any;
 
     /** Theme selected by the server, see {@link fcTheme}. */
     private _fcTheme: string | undefined;
@@ -323,9 +326,8 @@ export class FullCalendar extends HTMLElement {
     }
 
     connectedCallback() {
-        // with snippet callbacks in the initial options, initWithFunctions (FullCalendarJs on the server) brings them
-        // and creates the calendar
-        if (!this._calendar && !(this.initialOptions as any).__awaitFunctions) {
+        // without options, createCalendar has not run yet and creates the calendar
+        if (!this._calendar && this.initialOptions) {
             this.initCalendar();
         }
         try {
@@ -347,9 +349,20 @@ export class FullCalendar extends HTMLElement {
         this._pendingReverts.clear();
     }
 
+    /**
+     * Called by the server with the initial options, before any other call (FullCalendarJs on the server). Creates the
+     * calendar, or leaves it to connectedCallback while the element is not in the document.
+     */
+    createCalendar(options: any) {
+        this.initialOptions = options;
+        if (this.isConnected) {
+            this.initCalendar();
+        }
+    }
+
     protected initCalendar() {
         if (!this._calendar) {
-            const initialOptions: any = this.initialOptions;
+            const initialOptions: any = this.initialOptions ?? {};
             this._addonHandlers = {};
             this.addEventHandlersToOptions(this._addonHandlers, this.createEventHandlers());
             // views are evaluated on their own, so a later change keeps the evaluated values that did not change
@@ -1031,7 +1044,7 @@ export class FullCalendar extends HTMLElement {
             return this._optionOverrides.eventAdd;
         }
         // @ts-ignore
-        return this.calendar ? this.calendar.getOption(key) : (this.initialOptions as any)[key];
+        return this.calendar ? this.calendar.getOption(key) : this.initialOptions?.[key];
     }
 
     /**

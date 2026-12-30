@@ -180,7 +180,7 @@ export class FullCalendarScheduler extends FullCalendar {
      */
     private mountComponents() {
         // Before the calendar exists, there are no cells, and cellDidMount mounts the components later. this.calendar
-        // would create the calendar too early, before initWithFunctions brings the callbacks (see full-calendar.ts).
+        // would create the calendar too early, before createCalendar brings the options (see full-calendar.ts).
         const calendar = this.createdCalendar();
         if (!calendar) {
             return;

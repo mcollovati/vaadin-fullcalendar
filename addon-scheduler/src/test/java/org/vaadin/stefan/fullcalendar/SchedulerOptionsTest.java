@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SchedulerOptionsTest extends BrowserlessTest {
 
     private static ObjectNode initialOptions(FullCalendarScheduler calendar) {
-        return (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return calendar.initialOptions();
     }
 
     @Test
@@ -153,7 +153,7 @@ class SchedulerOptionsTest extends BrowserlessTest {
         UI.getCurrent().add(calendar);
         UI.getCurrent().getInternals().getStateTree().runExecutionsBeforeClientResponse();
 
-        ObjectNode initialOptions = (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        ObjectNode initialOptions = calendar.initialOptions();
         assertEquals("stack", initialOptions.get("eventPrintLayout").asString());
         assertEquals(EntryPrintLayout.STACK, calendar.options().getEntryPrintLayout());
     }

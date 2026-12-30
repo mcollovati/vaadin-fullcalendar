@@ -26,7 +26,7 @@ public class OptionSyncHookTest extends BrowserlessTest {
     private static final String USER_CALLBACK = "function(info) { info.el.title = 'user'; }";
 
     private static ObjectNode initialOptions(FullCalendar calendar) {
-        return (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return calendar.initialOptions();
     }
 
     /** The eventDidMount value the client composes its function from, or null when it gets none. */

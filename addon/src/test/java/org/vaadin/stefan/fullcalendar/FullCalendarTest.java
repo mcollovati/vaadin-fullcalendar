@@ -7,13 +7,11 @@ import org.vaadin.stefan.fullcalendar.option.BusinessHours;
 import org.vaadin.stefan.fullcalendar.option.CalendarLocale;
 import org.vaadin.stefan.fullcalendar.option.Timezone;
 import com.vaadin.flow.component.ComponentEventBusUtil;
-import com.vaadin.flow.dom.Element;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.vaadin.stefan.fullcalendar.dataprovider.InMemoryEntryProvider;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.io.Serializable;
 import java.lang.reflect.Constructor;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -21,8 +19,6 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.vaadin.stefan.fullcalendar.TestUtils.assertNPE;
@@ -92,18 +88,10 @@ public class FullCalendarTest {
     }
 
     @Test
-    void testArgsConstructor_initialOptions() throws ExecutionException, InterruptedException, TimeoutException {
-        ObjectNode options = JsonFactory.createObject();
+    void testArgsConstructor_initialOptions() {
+        FullCalendar calendar = new FullCalendar(JsonFactory.createObject().put("weekends", false));
 
-        FullCalendar calendar = new FullCalendar(options);
-        Element element = calendar.getElement();
-
-        Serializable returnedOptions = element.getPropertyRaw("initialOptions");
-
-        assertTrue(returnedOptions instanceof ObjectNode, "Returned initial options not instanceof JsonObject");
-
-        // TODO integrate Testbench test
-
+        assertFalse(calendar.initialOptions().get("weekends").asBoolean());
     }
 
     @Test

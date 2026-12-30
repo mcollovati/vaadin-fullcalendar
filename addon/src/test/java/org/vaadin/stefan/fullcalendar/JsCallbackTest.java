@@ -369,9 +369,16 @@ class JsCallbackTest {
     }
 
     @Test
-    void ofSnippet_functionOfAString_isAccepted() {
-        JsFunction function = JsFunction.of("return 1;");
-        assertSame(function, ((POJONode) JsCallback.of(function).toMarkerJson().get("__jsSnippet")).getPojo());
+    void ofSnippet_functionOfAString_becomesAStringCallback() {
+        JsCallback callback = JsCallback.of(JsFunction.of("return info;").withArguments("info"));
+        assertFalse(callback.isSnippet());
+        assertEquals("(function(info) {\nreturn info;\n}).apply(this, arguments)", callback.getJsFunction());
+    }
+
+    @Test
+    void ofSnippet_functionOfAStringWithCaptures_isRefused() {
+        JsFunction function = JsFunction.of("return $0;", "x");
+        assertThrows(IllegalArgumentException.class, () -> JsCallback.of(function));
     }
 
     @Test

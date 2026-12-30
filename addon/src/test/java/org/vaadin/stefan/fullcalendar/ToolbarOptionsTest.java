@@ -29,7 +29,7 @@ public class ToolbarOptionsTest extends BrowserlessTest {
     private ObjectNode sentToClient() {
         UI.getCurrent().add(calendar);
         UI.getCurrent().getInternals().getStateTree().runExecutionsBeforeClientResponse();
-        return (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return calendar.initialOptions();
     }
 
     @Test

@@ -10,7 +10,6 @@ import org.vaadin.stefan.fullcalendar.option.ComponentResourceColumn;
 import org.vaadin.stefan.fullcalendar.option.JsCallback;
 import org.vaadin.stefan.fullcalendar.option.ResourceColumn;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -52,7 +51,7 @@ class SchedulerResourceColumnsOptionTest extends BrowserlessTest {
     }
 
     private JsonNode initialColumns() {
-        return ((ObjectNode) calendar.getElement().getPropertyRaw("initialOptions")).get("resourceColumns");
+        return calendar.initialOptions().get("resourceColumns");
     }
 
     @Test

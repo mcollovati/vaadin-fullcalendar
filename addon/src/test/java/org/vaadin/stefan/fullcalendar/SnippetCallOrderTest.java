@@ -17,9 +17,9 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * With snippets in the initial options, the client creates its calendar only once {@code initWithFunctions} brought
- * them. A client call that reaches the client before it would create the calendar without them, so the calendar holds
- * its calls back until the initial options are sent (#486).
+ * The client creates its calendar from the options {@code createCalendar} brings. A client call that reaches the client
+ * before it would create the calendar without them. Flow runs the initializer first, also before the calls queued before
+ * the attach (#486).
  */
 class SnippetCallOrderTest extends BrowserlessTest {
 
@@ -29,7 +29,7 @@ class SnippetCallOrderTest extends BrowserlessTest {
         JsFunction dayCellClass();
     }
 
-    private static final String INIT = "initWithFunctions";
+    private static final String INIT = "createCalendar";
 
     private FullCalendar calendar;
     private UI ui;
@@ -43,9 +43,11 @@ class SnippetCallOrderTest extends BrowserlessTest {
     /** Runs what the server does before its response and returns the client calls in their order. */
     private List<String> respond() {
         ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
+        // marks the elements as created on the client
+        ui.getInternals().getStateTree().collectChanges(change -> {});
         List<String> calls = new ArrayList<>();
         for (PendingJavaScriptInvocation invocation : ui.getInternals().dumpPendingJavaScriptInvocations()) {
-            String function = invocation.getInvocation().getExpression().contains("this.initCalendar()")
+            String function = ClientCalls.createCalendarOptions(invocation) != null
                     ? INIT
                     : ClientCalls.functionName(invocation);
             if (function != null) {
@@ -137,12 +139,11 @@ class SnippetCallOrderTest extends BrowserlessTest {
     }
 
     @Test
-    void withoutSnippets_theCallsAreSentAsBefore() {
+    void withoutSnippets_theCallsFollowTheInitialOptionsToo() {
         calendar.changeView(CalendarViewImpl.TIME_GRID_WEEK);
 
         ui.add(calendar);
 
-        assertEquals(List.of("changeView"), respond());
-        assertFalse(calendar.getElement().getPropertyRaw("initialOptions").toString().contains("__awaitFunctions"));
+        assertEquals(List.of(INIT, "changeView"), respond());
     }
 }

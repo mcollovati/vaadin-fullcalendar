@@ -32,7 +32,7 @@ public class ShortTimeValuesTest extends BrowserlessTest {
 
     /** Client value of the custom option in the initial options, which the client reads on attach. */
     private JsonNode initialValue() {
-        return ((JsonNode) calendar.getElement().getPropertyRaw("initialOptions")).get(KEY);
+        return calendar.initialOptions().get(KEY);
     }
 
     /** Attaches the calendar and returns the client value sent by the next option sync. */
@@ -94,7 +94,7 @@ public class ShortTimeValuesTest extends BrowserlessTest {
     void viewRawOption_leavesOutZeroSeconds() {
         calendar.options().view(CalendarViewImpl.DAY_GRID_MONTH).setRawOption(KEY, LocalTime.of(10, 0));
 
-        JsonNode views = ((JsonNode) calendar.getElement().getPropertyRaw("initialOptions")).get("views");
+        JsonNode views = calendar.initialOptions().get("views");
         assertEquals("10:00", views.get("dayGridMonth").get(KEY).asString());
     }
 

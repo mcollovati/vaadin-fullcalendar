@@ -3,6 +3,7 @@ package org.vaadin.stefan.fullcalendar;
 import org.vaadin.stefan.fullcalendar.option.JsCallback;
 import com.vaadin.browserless.BrowserlessTest;
 import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.internal.PendingJavaScriptInvocation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -15,13 +16,14 @@ import java.util.Objects;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The option sync: the client creates its calendar from the element property {@code initialOptions}, afterwards it
- * gets only the changed options, all of one response in one call.
+ * The option sync: the client creates its calendar from the options of an initializer, afterwards it gets only the changed options, all of one response in one call.
  */
 public class RawOptionSyncTest extends BrowserlessTest {
 
     private FullCalendar calendar;
     private UI ui;
+    /** The options the last created client element got. */
+    private ObjectNode createdWith;
 
     @BeforeEach
     void setUp() {
@@ -30,7 +32,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
     }
 
     private ObjectNode initialOptions() {
-        return (ObjectNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return createdWith;
     }
 
     private void attach() {
@@ -38,10 +40,22 @@ public class RawOptionSyncTest extends BrowserlessTest {
         respond();
     }
 
+    /** Runs what the server does for a response, keeps the options of a created client element, returns the calls. */
+    private List<PendingJavaScriptInvocation> invocationsOfTheResponse(UI ui) {
+        ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
+        // marks the elements as created on the client
+        ui.getInternals().getStateTree().collectChanges(change -> {});
+        List<PendingJavaScriptInvocation> invocations = ui.getInternals().dumpPendingJavaScriptInvocations();
+        List<ObjectNode> created = invocations.stream().map(ClientCalls::createCalendarOptions)
+                .filter(Objects::nonNull).toList();
+        assertTrue(created.size() <= 1, "one response creates the calendar at most once");
+        created.forEach(options -> createdWith = options);
+        return invocations;
+    }
+
     /** Runs what the server does before its response and returns the option changes sent to the client. */
     private List<JsonNode> respond() {
-        ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
-        return ui.getInternals().dumpPendingJavaScriptInvocations().stream()
+        return invocationsOfTheResponse(ui).stream()
                 .filter(invocation -> ClientCalls.calls(invocation, "setOptions"))
                 .map(invocation -> (JsonNode) ClientCalls.lastArgument(invocation))
                 .toList();
@@ -135,7 +149,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
     }
 
     @Test
-    void detachedOverAResponse_newClientElementGetsTheStateInTheProperty() {
+    void detachedOverAResponse_newClientElementGetsTheState() {
         calendar.options().setRawOption("eventColor", "red");
         attach();
 
@@ -150,7 +164,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
         assertFalse(initialOptions().get("weekends").asBoolean());
         assertEquals(3, initialOptions().get("dayCount").asInt());
         assertFalse(initialOptions().has("eventColor"));
-        // the new client element is created from the property, a call would apply the options a second time
+        // the new client element is created with the options, a call would apply the options a second time
         assertEquals(List.of(), calls);
 
         calendar.options().setRawOption("weekends", true);
@@ -166,8 +180,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
 
         ui.remove(calendar);
         respond();
-        // stands in for the browser, which creates the new element from whatever the property holds
-        calendar.getElement().setPropertyJson("initialOptions", JsonFactory.createObject());
+        createdWith = null;
         ui.add(calendar);
         respond();
 
@@ -192,12 +205,12 @@ public class RawOptionSyncTest extends BrowserlessTest {
         assertEquals("red", calls.getFirst().get("eventColor").asString());
         assertTrue(calls.getFirst().get("weekends").isNull());
         assertEquals(3, calls.getFirst().get("dayCount").asInt());
-        // the kept element ignores the property, so it is not rewritten
+        // the kept element has its calendar, so it is not created again
         assertFalse(initialOptions().has("dayCount"));
     }
 
     @Test
-    void attachedToAnotherUi_getsTheCurrentStateInTheProperty() {
+    void attachedToAnotherUi_getsTheCurrentState() {
         calendar.options().setRawOption("eventColor", "red");
         attach();
         calendar.options().setRawOption("eventColor", null);
@@ -208,15 +221,16 @@ public class RawOptionSyncTest extends BrowserlessTest {
         UI newUi = new UI();
         newUi.getInternals().setSession(ui.getSession());
         newUi.add(calendar);
-        newUi.getInternals().getStateTree().runExecutionsBeforeClientResponse();
+        createdWith = null;
+        List<PendingJavaScriptInvocation> invocations = invocationsOfTheResponse(newUi);
 
         assertFalse(initialOptions().has("eventColor"));
-        assertTrue(newUi.getInternals().dumpPendingJavaScriptInvocations().stream()
+        assertTrue(invocations.stream()
                 .noneMatch(call -> ClientCalls.calls(call, "setOptions")));
     }
 
     @Test
-    void clientResync_getsTheCurrentStateInTheProperty() {
+    void clientResync_getsTheCurrentState() {
         calendar.options().setRawOption("eventColor", "red");
         attach();
         calendar.options().setRawOption("eventColor", null);
@@ -224,6 +238,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
 
         // on a resync the client rebuilds every element, and Flow attaches the calendar again in the same UI
         ui.getInternals().getStateTree().prepareForResync();
+        createdWith = null;
         calendar.options().setRawOption("dayCount", 3);
         List<JsonNode> calls = respond();
 
@@ -331,8 +346,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
      * are returned as they are.
      */
     private List<String> respondWithCalledFunctions() {
-        ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
-        return ui.getInternals().dumpPendingJavaScriptInvocations().stream()
+        return invocationsOfTheResponse(ui).stream()
                 .map(invocation -> Objects.requireNonNullElse(ClientCalls.functionName(invocation),
                         invocation.getInvocation().getExpression()))
                 .toList();
@@ -355,7 +369,7 @@ public class RawOptionSyncTest extends BrowserlessTest {
     }
 
     @Test
-    void optionSetBeforeGotoDate_inTheRequestOfTheFirstAttach_isInTheProperty() {
+    void optionSetBeforeGotoDate_inTheRequestOfTheFirstAttach_isInTheInitialOptions() {
         ui.add(calendar);
         calendar.options().setRawOption("validRange", JsonFactory.createObject().put("start", "2025-03-01"));
         calendar.gotoDate(LocalDate.of(2025, 2, 1));

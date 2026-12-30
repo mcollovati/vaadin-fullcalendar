@@ -35,7 +35,7 @@ public class AdvancedOptionsTest extends BrowserlessTest {
         UI ui = UI.getCurrent();
         ui.add(calendar);
         ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
-        return (JsonNode) calendar.getElement().getPropertyRaw("initialOptions");
+        return calendar.initialOptions();
     }
 
     // -------------------------------------------------------------------------

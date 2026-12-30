@@ -96,6 +96,9 @@ test.describe('Strict Content Security Policy (#479)', () => {
         await expect(page.locator('.fc-timeline')).toBeVisible();
         await expect.poll(() => count('source-set')).toBe(2);
         await expect.poll(() => count('draggable')).toBe(draggableBefore + 1);
+        // the new client element is created with the current options, not with those of the first attach
+        expect(await count('option-set')).toBe(2);
+        expect(await count('option-initial')).toBe(1);
 
         expect(await violations(page)).toEqual([]);
     });

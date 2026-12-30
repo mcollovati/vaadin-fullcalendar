@@ -1,6 +1,6 @@
 # Snippet callbacks travel as parameters of a declared call
 
-Supersedes ADR 0005.
+Supersedes ADR 0005. Superseded by ADR 0007: since Flow 25.5, a snippet can stay inside the JSON.
 
 A `JsCallback` can be a snippet, a `JsFunction` that a `@JsDefinition` interface extending `JsSnippets` declares (#479). Flow turns a snippet into a function on the client only when it is a parameter of a call, not when it sits inside JSON. Our callbacks sit inside JSON: in the options, in entry sources, resources, resource columns and draggables.
 

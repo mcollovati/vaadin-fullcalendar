@@ -55,7 +55,7 @@ public class TypedOptionValuesTest extends BrowserlessTest {
         UI ui = UI.getCurrent();
         ui.add(calendar);
         ui.getInternals().getStateTree().runExecutionsBeforeClientResponse();
-        JsonNode initialOptions = (JsonNode) calendar.getElement().getPropertyRaw("initialOptions");
+        JsonNode initialOptions = calendar.initialOptions();
         return initialOptions.get(key);
     }
 
@@ -328,7 +328,7 @@ public class TypedOptionValuesTest extends BrowserlessTest {
         calendar.options().view(CalendarViewImpl.DAY_GRID_MONTH).setRawOption("buttons",
                 Map.of("inbox", Map.of("badge", new Badge("new", 3))));
 
-        JsonNode views = ((JsonNode) calendar.getElement().getPropertyRaw("initialOptions")).get("views");
+        JsonNode views = calendar.initialOptions().get("views");
         JsonNode badge = views.get("dayGridMonth").get("buttons").get("inbox").get("badge");
         assertEquals(3, badge.get("count").asInt());
     }
